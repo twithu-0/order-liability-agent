@@ -1,7 +1,7 @@
 package com.twithu.orderliabilityagent.controller;
 
 import com.twithu.orderliabilityagent.common.BaseResponse;
-import com.twithu.orderliabilityagent.core.LiabilityOrchestrator;
+import com.twithu.orderliabilityagent.core.judge.LiabilityOrchestrator;
 import jakarta.annotation.Resource;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;

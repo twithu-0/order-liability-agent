@@ -1,5 +1,6 @@
 package com.twithu.orderliabilityagent.core;
 
+import com.twithu.orderliabilityagent.core.judge.UserPromptPreprocess;
 import com.twithu.orderliabilityagent.model.dto.PreprocessResult;
 import org.junit.jupiter.api.Test;
 

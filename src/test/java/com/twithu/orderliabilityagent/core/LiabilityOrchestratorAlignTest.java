@@ -1,5 +1,6 @@
 package com.twithu.orderliabilityagent.core;
 
+import com.twithu.orderliabilityagent.core.judge.JudgmentWorkflow;
 import com.twithu.orderliabilityagent.model.dto.ExtractResult;
 import org.junit.jupiter.api.Test;
 
@@ -29,7 +30,7 @@ class LiabilityOrchestratorAlignTest {
                 List.of("bedType", "breakfast", "wifi"),
                 List.of("大床"),
                 List.of("双床", "无早餐", "连不上网"));
-        LiabilityOrchestrator.alignDisputedFields(r);
+        JudgmentWorkflow.alignDisputedFields(r);
         assertEquals(List.of("bedType", "breakfast"), r.getDisputedFieldList());
         assertEquals(Arrays.asList("大床", null), r.getPromisedValueList());
         assertEquals(List.of("双床", "无早餐"), r.getActualValueList());
@@ -41,7 +42,7 @@ class LiabilityOrchestratorAlignTest {
                 Arrays.asList("bedType", "bedType", " ", "breakfast"),
                 null,
                 List.of("双床"));
-        LiabilityOrchestrator.alignDisputedFields(r);
+        JudgmentWorkflow.alignDisputedFields(r);
         assertEquals(List.of("bedType", "breakfast"), r.getDisputedFieldList());
         assertEquals(Arrays.asList(null, null), r.getPromisedValueList());
         assertEquals(Arrays.asList("双床", null), r.getActualValueList());
@@ -50,7 +51,7 @@ class LiabilityOrchestratorAlignTest {
     @Test
     void emptyFieldsUntouched() {
         ExtractResult r = result(null, null, null);
-        LiabilityOrchestrator.alignDisputedFields(r);
+        JudgmentWorkflow.alignDisputedFields(r);
         assertNull(r.getDisputedFieldList());
     }
 }

@@ -5,34 +5,54 @@ import com.twithu.orderliabilityagent.common.exception.ErrorCode;
 import com.twithu.orderliabilityagent.common.exception.ThrowUtil;
 import com.twithu.orderliabilityagent.entity.Session;
 import com.twithu.orderliabilityagent.mapper.SessionMapper;
+import com.twithu.orderliabilityagent.model.dto.TraceMessage;
 import com.twithu.orderliabilityagent.model.enums.SessionStatus;
 import com.twithu.orderliabilityagent.service.SessionService;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.Objects;
 
-/**
- * 判责会话服务实现。
- * <p>设计要点：</p>
- * <ul>
- *   <li>状态流转有合法性校验：PENDING → RUNNING → COMPLETED/FAILED，非法流转抛异常</li>
- *   <li>所有自由文本入库前截断到列宽以内，避免超长导致 SQL 失败</li>
- * </ul>
- */
-@Slf4j
 @Service
 @RequiredArgsConstructor
 public class SessionServiceImpl extends ServiceImpl<SessionMapper, Session> implements SessionService {
 
-    /** 对应列宽：t_liability_session.error_message VARCHAR(1024) */
     private static final int ERROR_MESSAGE_MAX = 1000;
-
     private final SessionMapper sessionMapper;
-    // ==================== 生命周期 ====================
+
+    /** 调用方在对话锁内提交此短事务，释放锁后由 RUNNING 阻止并发轮次。 */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public Session startTurn(Long userId, String chatId, String userInput) {
+        ThrowUtil.throwIf(sessionMapper.countBlockingTurns(chatId, userId) > 0,
+                ErrorCode.OPERATION_ERROR, "当前对话不可用或还有判责请求在处理中，请稍后重试。");
+        Session turn = createSession(userId, chatId, userInput);
+        markRunning(turn.getId());
+        turn.setStatus(SessionStatus.RUNNING.getCode());
+        return turn;
+    }
+
+    @Override
+    public boolean finishTurn(TraceMessage message) {
+        SessionStatus target = message.isSuccess() ? SessionStatus.COMPLETED : SessionStatus.FAILED;
+        String error = truncate(message.getErrorMessage(), ERROR_MESSAGE_MAX);
+        if (sessionMapper.finishTurn(message, target.getCode(), error) == 1) {
+            return true;
+        }
+        Session existing = sessionMapper.selectById(message.getSessionId());
+        ThrowUtil.throwIf(existing == null || !target.getCode().equals(existing.getStatus())
+                        || !Objects.equals(message.getResult(), existing.getResult()),
+                ErrorCode.OPERATION_ERROR, "轮次已失效，无法提交结果");
+        return false;
+    }
+
+    @Override
+    public void updatePresentation(Long sessionId, String result) {
+        ThrowUtil.throwIf(sessionMapper.updatePresentation(sessionId, result) != 1,
+                ErrorCode.OPERATION_ERROR, "轮次已失效，无法更新展示内容");
+    }
 
     @Override
     public Session createSession(Long userId, String chatId, String userInput) {
@@ -52,53 +72,29 @@ public class SessionServiceImpl extends ServiceImpl<SessionMapper, Session> impl
 
     @Override
     public void markRunning(Long sessionId) {
-        Session session = this.baseMapper.selectById(sessionId);
-        // 幂等：已在处理中则跳过
+        Session session = sessionMapper.selectById(sessionId);
         if (Objects.equals(session.getStatus(), SessionStatus.RUNNING.getCode())) {
             return;
         }
         ThrowUtil.throwIf(!Objects.equals(session.getStatus(), SessionStatus.PENDING.getCode()),
                 ErrorCode.OPERATION_ERROR,
                 "非法状态流转：" + session.getStatus() + " → RUNNING");
-        session.setStatus(SessionStatus.RUNNING.getCode());
-        sessionMapper.updateById(session);
+        ThrowUtil.throwIf(sessionMapper.casStatus(sessionId, SessionStatus.PENDING.getCode(),
+                SessionStatus.RUNNING.getCode()) != 1, ErrorCode.OPERATION_ERROR, "轮次启动失败");
     }
 
     @Override
     public void markCompleted(Long sessionId, Long totalTokens,
                               BigDecimal costEstimate, Integer latencyMs) {
         Session session = getById(sessionId);
-        // 幂等：已完成则跳过
         if (Objects.equals(session.getStatus(), SessionStatus.COMPLETED.getCode())) {
             return;
         }
         ThrowUtil.throwIf(!Objects.equals(session.getStatus(), SessionStatus.RUNNING.getCode()),
                 ErrorCode.OPERATION_ERROR,
                 "非法状态流转：" + session.getStatus() + " → COMPLETED");
-        session.setStatus(SessionStatus.COMPLETED.getCode());
-        session.setTotalTokens(totalTokens);
-        session.setTimeCost(latencyMs);
-        session.setRemark(null);
-        sessionMapper.updateById(session);
-    }
-
-    @Override
-    public void saveJudgment(Long sessionId, String result, String reason) {
-        Session session = getById(sessionId);
-        session.setResult(result);
-        session.setReason(reason);
-        sessionMapper.updateById(session);
-    }
-
-    @Override
-    public void saveConfidenceScore(Long sessionId, BigDecimal score) {
-        if (score == null) {
-            return;
-        }
-        Session session = getById(sessionId);
-        // decimal(3,2)：保留两位小数，HALF_UP 四舍五入
-        session.setConfidenceScore(score.setScale(2, RoundingMode.HALF_UP));
-        sessionMapper.updateById(session);
+        sessionMapper.casCompleted(sessionId, SessionStatus.RUNNING.getCode(),
+                SessionStatus.COMPLETED.getCode(), totalTokens, latencyMs);
     }
 
     @Override
@@ -106,30 +102,26 @@ public class SessionServiceImpl extends ServiceImpl<SessionMapper, Session> impl
         if (extraTokens <= 0) {
             return;
         }
-        Session session = getById(sessionId);
-        long base = session.getTotalTokens() == null ? 0L : session.getTotalTokens();
-        session.setTotalTokens(base + extraTokens);
-        sessionMapper.updateById(session);
+        sessionMapper.appendTokens(sessionId, extraTokens);
     }
 
     @Override
     public void markFailed(Long sessionId, String errorMessage) {
         Session session = getById(sessionId);
-        // 幂等：已失败则跳过
         if (Objects.equals(session.getStatus(), SessionStatus.FAILED.getCode())) {
             return;
         }
         ThrowUtil.throwIf(Objects.equals(session.getStatus(), SessionStatus.COMPLETED.getCode()),
                 ErrorCode.OPERATION_ERROR, "会话已完成，不能转为 FAILED");
         String safeMessage = truncate(errorMessage, ERROR_MESSAGE_MAX);
-        session.setStatus(SessionStatus.FAILED.getCode());
-        session.setRemark(safeMessage);
-        sessionMapper.updateById(session);
+        sessionMapper.casFailed(sessionId, SessionStatus.PENDING.getCode(), SessionStatus.RUNNING.getCode(),
+                SessionStatus.FAILED.getCode(), safeMessage);
     }
 
-
-
-    // ==================== 私有方法 ====================
+    @Override
+    public void saveRemark(Long sessionId, String remark) {
+        sessionMapper.updateRemark(sessionId, truncate(remark, ERROR_MESSAGE_MAX));
+    }
 
     /**
      * 截断文本到最大长度，超长部分以省略号结尾。

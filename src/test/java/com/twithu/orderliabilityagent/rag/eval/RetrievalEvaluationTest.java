@@ -1,8 +1,11 @@
 package com.twithu.orderliabilityagent.rag.eval;
 
 import com.twithu.orderliabilityagent.MyTest;
-import com.twithu.orderliabilityagent.rag.AdvisorFactory;
-import com.twithu.orderliabilityagent.rag.postretrieval.PriorityRerankPostProcessor;
+import com.twithu.orderliabilityagent.core.judge.rag.AdvisorFactory;
+import com.twithu.orderliabilityagent.core.judge.rag.eval.EvalCase;
+import com.twithu.orderliabilityagent.core.judge.rag.eval.EvalReport;
+import com.twithu.orderliabilityagent.core.judge.rag.eval.RetrievalEvaluator;
+import com.twithu.orderliabilityagent.core.judge.rag.RerankPostProcessor;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.model.ChatModel;
@@ -73,7 +76,7 @@ class RetrievalEvaluationTest {
 
         EvalReport raw = evaluator.evaluate("raw(k5,t0.65)", cases, 5, 0.65);
         EvalReport reranked = evaluator.evaluate("rerank(k5,t0.65)", cases, 5, 0.65,
-                new PriorityRerankPostProcessor(3, 0.7));
+                new RerankPostProcessor(3, 0.7));
         RetrievalEvaluator.printTable(List.of(raw, reranked));
         RetrievalEvaluator.printFailures(reranked);
     }
@@ -94,8 +97,8 @@ class RetrievalEvaluationTest {
             rewritten.add(new EvalCase(query.text(), c.dimension(), c.expected(), c.note()));
         }
 
-        EvalReport before = evaluator.evaluate("before(k5,t0.65)", cases, 5, 0.60);
-        EvalReport after = evaluator.evaluate("rewritten(k5,t0.65)", rewritten, 5, 0.60);
+        EvalReport before = evaluator.evaluate("before(k5,t0.55)", cases, 5, 0.55);
+        EvalReport after = evaluator.evaluate("rewritten(k5,t0.55)", rewritten, 5, 0.55);
         RetrievalEvaluator.printTable(List.of(before, after));
         System.out.println("改写前未命中:");
         RetrievalEvaluator.printFailures(before);

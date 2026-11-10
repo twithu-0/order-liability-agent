@@ -1,3 +1,7 @@
+upgrade
+mvnw
+mvnw.cmd
+AGENTS.md
 application-local.yml
 .env
 HELP.md

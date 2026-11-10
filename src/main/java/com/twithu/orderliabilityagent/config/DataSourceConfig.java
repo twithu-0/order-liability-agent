@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 
 @Configuration(proxyBeanMethods = false) // 设置false 不生产代理类 每次注入配置类都是一个新的实例，更轻量级的选择
 public class DataSourceConfig {
@@ -31,6 +32,17 @@ public class DataSourceConfig {
     @Primary
     public JdbcTemplate mysqlJdbcTemplate(@Qualifier("mysqlDataSource") HikariDataSource mysqlDataSource) {
         return new JdbcTemplate(mysqlDataSource);
+    }
+
+    /**
+     * 显示声明事务管理器绑定 MySQL 主源。（目前不声明也没问题，因为mysqlDataSource声明为primary，Spring会自动创建等价的事务管理器）
+     * 存在 MySQL/PG 双数据源，显式声明避免歧义；
+     * MyBatis-Plus 与 mysqlJdbcTemplate 共用同一连接才能同事务回滚，PG 向量库不参与。
+     */
+    @Bean
+    @Primary
+    public DataSourceTransactionManager mysqlTransactionManager(@Qualifier("mysqlDataSource") HikariDataSource mysqlDataSource) {
+        return new DataSourceTransactionManager(mysqlDataSource);
     }
 
     /* ---------------------- PostgreSQL ----------------------- */

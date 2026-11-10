@@ -149,3 +149,18 @@ CREATE TABLE `t_order`  (
 ) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = '订单四跳证据表' ROW_FORMAT = Dynamic;
 
 SET FOREIGN_KEY_CHECKS = 1;
+
+-- ----------------------------
+-- Table structure for t_mq_consume_record（B4：MQ 消费幂等记录，同一业务键+消费者组只允许处理一次）
+-- ----------------------------
+DROP TABLE IF EXISTS `t_mq_consume_record`;
+CREATE TABLE `t_mq_consume_record`  (
+                                `id` bigint NOT NULL AUTO_INCREMENT COMMENT '主键',
+                                `biz_key` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '业务键，如 sessionId_TRACE',
+                                `consumer_group` varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci NOT NULL COMMENT '消费者组名',
+                                `create_time` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '首次消费时间',
+                                PRIMARY KEY (`id`) USING BTREE,
+                                UNIQUE INDEX `uk_biz_group`(`biz_key` ASC, `consumer_group` ASC) USING BTREE
+) ENGINE = InnoDB CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci COMMENT = 'MQ 消费幂等记录' ROW_FORMAT = Dynamic;
+
+SET FOREIGN_KEY_CHECKS = 1;

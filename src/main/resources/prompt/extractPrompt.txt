@@ -8,7 +8,7 @@
    - terms：早餐、退款、取消时限、担保/预付、押金、税费、发票、入住/退房时间、儿童/宠物政策、附加费等
    - confirmation：确认后拒绝、超时未确认、确认内容错误、传输错误、重复订单、姓名证件错误、走客、不可抗力等
 2. orderNo：订单号，MT开头+8位数字；输入中已给出 hint 时优先采用 hint
-3. channelName / supplierName：渠道名 / 供应商名，输入中已给出 hint 时优先采用 hint
+3. channelName / supplierName：填null
 4. hotelName / hotelAddress / phone：酒店名称 / 地址 / 电话，未提及填 null
 5. disputedFieldList：争议字段键数组，必须从下方词表选取最贴切的，最多 2 个元素；两个争议点应属于同一 dimension，跨维度时只保留最主要的一个；无法判断具体争议点时填 null
 6. promisedValue：客人声称的承诺值数组（页面/订单/确认单上写的），与 disputedFieldList 按位一一对应，未提及的元素填 null，不要编造

@@ -5,20 +5,19 @@ import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.twithu.orderliabilityagent.common.BaseResponse;
 import com.twithu.orderliabilityagent.common.exception.ErrorCode;
 import com.twithu.orderliabilityagent.common.exception.ThrowUtil;
-import com.twithu.orderliabilityagent.core.LiabilityAgent;
-import com.twithu.orderliabilityagent.core.LiabilityOrchestrator;
+import com.twithu.orderliabilityagent.core.judge.LiabilityAgent;
+import com.twithu.orderliabilityagent.core.judge.LiabilityOrchestrator;
 import com.twithu.orderliabilityagent.entity.ChatMemory;
 import com.twithu.orderliabilityagent.entity.RunTrace;
 import com.twithu.orderliabilityagent.entity.Session;
 import com.twithu.orderliabilityagent.entity.User;
 import com.twithu.orderliabilityagent.mapper.ChatMemoryMapper;
-import com.twithu.orderliabilityagent.mapper.RunTraceMapper;
 import com.twithu.orderliabilityagent.mapper.SessionMapper;
 import com.twithu.orderliabilityagent.model.dto.ChatSendRequest;
 import com.twithu.orderliabilityagent.model.vo.ChatMessageVO;
 import com.twithu.orderliabilityagent.model.vo.ChatVO;
 import com.twithu.orderliabilityagent.service.ChatService;
-import com.twithu.orderliabilityagent.service.SessionService;
+import com.twithu.orderliabilityagent.service.SessionFacade;
 import com.twithu.orderliabilityagent.service.UserService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -26,6 +25,7 @@ import org.springframework.ai.chat.metadata.Usage;
 import org.springframework.ai.chat.model.ChatResponse;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import reactor.core.publisher.Flux;
 
@@ -39,40 +39,22 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * 前端聊天服务实现。
- * 设计要点：
- * - 不新建对话表：t_session 一行 = 一轮问答（content 用户消息 / result Agent 回复），
- *   chat_id 相同的多行构成一个对话，列表按 chat_id 分组得到
- * - chatId 同时是 Spring AI conversationId，t_chat_memory.chat_id 与之相等，
- *   展示历史（t_session）与 LLM 记忆（t_chat_memory）各管各的，互不污染
- * - 归属校验统一走 userId + chatId 计数，防止越权读/删他人对话
- */
+/** t_session 按 chatId 组合为展示历史，模型的活跃记忆由独立仓储维护。 */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ChatServiceImpl implements ChatService {
 
-    /** 新对话默认标题，首条消息发送后由列表接口按内容自动截取 */
     private static final String DEFAULT_TITLE = "新对话";
-
-    /** 自动标题最大长度 */
     private static final int TITLE_MAX_LEN = 20;
-
-    /** 非 LLM 路径固定话术的切片大小（字符数），模拟打字机效果 */
     private static final int CHUNK_SIZE = 12;
-
-    /** P9 表达层整体超时：本地模型冷加载/排队时降级回原结论，不让前端无限等待 */
     private static final Duration PRESENT_TIMEOUT = Duration.ofSeconds(60);
-
-    /** 规则编号格式，如 H-01 / D-08，用于流式表达守卫 */
     private static final Pattern RULE_ID_PATTERN = Pattern.compile("[A-Z]-\\d{2}");
 
     private final SessionMapper sessionMapper;
     private final ChatMemoryMapper chatMemoryMapper;
-    private final RunTraceMapper runTraceMapper;
     private final UserService userService;
-    private final SessionService sessionService;
+    private final SessionFacade sessionFacade;
     private final LiabilityOrchestrator orchestrator;
     private final LiabilityAgent agent;
 
@@ -150,41 +132,35 @@ public class ChatServiceImpl implements ChatService {
         return messages;
     }
 
-    @Override
-    public BaseResponse<String> send(ChatSendRequest request) {
+    private String checkedChatId(ChatSendRequest request) {
         User user = userService.getLoginUser();
         String chatId = request.getChatId();
-        // 已有记录的 chatId 必须归属当前用户；全新 chatId 放行（首条消息才落库）
-        long total = sessionMapper.selectCount(new LambdaQueryWrapper<Session>()
-                .eq(Session::getChatId, chatId));
-        if (total > 0) { //如果chatId之前存在session，session的用户归属必须有当前登录用户
+        if (sessionMapper.selectCount(new LambdaQueryWrapper<Session>().eq(Session::getChatId, chatId)) > 0) {
             assertOwnership(chatId, user.getId());
         }
-        return orchestrator.execute(request.getMessage(), chatId);
+        return chatId;
+    }
+
+    @Override
+    public BaseResponse<String> send(ChatSendRequest request) {
+        return orchestrator.execute(request.getMessage(), checkedChatId(request));
     }
 
     @Override
     public Flux<ServerSentEvent<String>> streamSend(ChatSendRequest request) {
-        User user = userService.getLoginUser();
-        String chatId = request.getChatId();
-        long total = sessionMapper.selectCount(new LambdaQueryWrapper<Session>()
-                .eq(Session::getChatId, chatId));
-        if (total > 0) {
-            assertOwnership(chatId, user.getId());
-        }
-        // P1-P8 在请求线程同步执行：getLoginUser 依赖 RequestContextHolder，不能挪到 Reactor 线程；
-        // 结构化判决与守卫必须拿完整结果，可靠性阶段不流式
-        BaseResponse<String> resp = orchestrator.execute(request.getMessage(), chatId);
-        String original = resp.getData();
-        Session session = latestSession(chatId, user.getId());
-        // 非判责路径（P1/P3 追问、无规则、失败）：reason 为空，固定话术无需 LLM 润色，切片流式发送
-        if (session == null || !StringUtils.hasText(session.getReason())) {
+        // 登录上下文仅在请求线程有效，流式部分只负责展示已提交的结果。
+        String chatId = checkedChatId(request);
+        Session session = orchestrator.executeTurn(request.getMessage(), chatId);
+        String original = session.getResult();
+        if (!StringUtils.hasText(session.getReason())) {
             return chunkStream(original);
         }
         return presentStream(request.getMessage(), original, session);
     }
 
     @Override
+    // 双表同事务（A3）：t_session 与 t_chat_memory 要么都删要么都不删，第二张表失败时第一张回滚
+    @Transactional(rollbackFor = Exception.class)
     public boolean deleteChat(String chatId) {
         User user = userService.getLoginUser();
         assertOwnership(chatId, user.getId());
@@ -199,46 +175,36 @@ public class ChatServiceImpl implements ChatService {
         return true;
     }
 
-    // ==================== 私有方法 ====================
-
-    /**
-     * P9 流式表达：本地轻量模型润色已验证结论，delta 逐段推送，done 携带最终全文。
-     * 聚合完成后过一道表达守卫（规则编号不得丢失），再落 result/轨迹/token 增量。
-     * 超时或异常降级为原结论：done 事件保证前端总能拿到权威文本。
-     */
     private Flux<ServerSentEvent<String>> presentStream(String userPrompt, String original, Session session) {
-        StringBuilder aggregated = new StringBuilder();
-        AtomicReference<Usage> usageRef = new AtomicReference<>(); //获取token usage
-        AtomicReference<String> modelRef = new AtomicReference<>(); //获取流式输出的模型
-        long start = System.currentTimeMillis();
+        return Flux.defer(() -> {
+            StringBuilder aggregated = new StringBuilder();
+            AtomicReference<Usage> usage = new AtomicReference<>();
+            AtomicReference<String> model = new AtomicReference<>("ollama");
+            long start = System.currentTimeMillis();
+            Flux<ServerSentEvent<String>> deltas = Flux.defer(() ->
+                            agent.streamOutput(userPrompt, original, session.getReason()))
+                    .doOnNext(cr -> captureUsage(cr, usage, model))
+                    .mapNotNull(cr -> cr.getResult() == null || cr.getResult().getOutput() == null
+                            ? null : cr.getResult().getOutput().getText())
+                    .filter(StringUtils::hasText)
+                    .doOnNext(aggregated::append)
+                    .map(text -> sse("delta", text));
 
-        Flux<ServerSentEvent<String>> deltas = agent
-                .streamPresentation(userPrompt, original, session.getReason())// 润色result+reason，返回总的流式输出
-                .doOnNext(cr -> captureUsage(cr, usageRef, modelRef))// 收集 token usage（通常在最后一个chunk上） 与模型名称
-                .mapNotNull(cr -> cr.getResult() == null || cr.getResult().getOutput() == null
-                        ? null : cr.getResult().getOutput().getText()) // Flux<ChatResponse> 转换为 Flux<String> （润色后的输出）
-                .filter(StringUtils::hasText)
-                .doOnNext(aggregated::append)
-                .map(text -> sse("delta", text)); // 转换为Flux<ServerSentEvent<String>>，跟前端对接。
-
-        // defer 保证收尾逻辑在全部 delta 之后执行：守卫 → 落库 → done
-        Flux<ServerSentEvent<String>> finish = Flux.defer(() -> { //
-            String presented = aggregated.toString();
-            String finalText = presentGuard(original, presented);
-            boolean replaced = !finalText.equals(presented);
-            sessionService.saveJudgment(session.getId(), finalText, null);
-            savePresentTrace(session, modelRef.get(), usageRef.get(), start, replaced);
-            log.info("LLM判责原始输出：{}", original); // 打印原始输出
-            return Flux.just(sse("done", finalText)); // 这里 .just 是什么含义
+            return deltas.timeout(PRESENT_TIMEOUT)
+                    .doOnCancel(() -> savePresentation(session, model.get(), usage.get(), start, "取消", null))
+                    .concatWith(Flux.defer(() -> {
+                        String presented = aggregated.toString();
+                        String result = presentGuard(original, presented);
+                        savePresentation(session, model.get(), usage.get(), start,
+                                "guardReplaced=" + !result.equals(presented), result);
+                        return Flux.just(sse("done", result));
+                    }))
+                    .onErrorResume(e -> {
+                        log.warn("流式表达失败，回退原结论，sessionId={}", session.getId(), e);
+                        savePresentation(session, model.get(), usage.get(), start, "失败", null);
+                        return Flux.just(sse("done", original));
+                    });
         });
-        // 这些只是在"组装管道"（声明），一行代码都不会执行；直到被订阅才真正流动。本项目里 Spring MVC 往 SSE 写响应时自动订阅
-        return Flux.concat(deltas, finish)
-                .timeout(PRESENT_TIMEOUT) //两个元素事件间隔时间上限
-                .onErrorResume(e -> {
-                    log.warn("P9 流式表达失败，降级输出原结论：chatId={}, reason={}",
-                            session.getChatId(), e.getMessage());
-                    return Flux.just(sse("done", original));
-                });
     }
 
     /** 固定话术切片流式：不走 LLM，纯代码模拟打字机效果 */
@@ -255,7 +221,8 @@ public class ChatServiceImpl implements ChatService {
             return;
         }
         Usage usage = cr.getMetadata().getUsage();
-        if (usage != null && usage.getTotalTokens() != null && usage.getTotalTokens() > 0) {
+        if (usage != null && (positive(usage.getTotalTokens())
+                || positive(usage.getPromptTokens()) || positive(usage.getCompletionTokens()))) {
             usageRef.set(usage);
         }
         if (StringUtils.hasText(cr.getMetadata().getModel())) {
@@ -263,37 +230,19 @@ public class ChatServiceImpl implements ChatService {
         }
     }
 
-    /** P9 轨迹落库 + token 增量并入会话汇总（会话此时已 COMPLETED，故用 appendTokens） */
-    private void savePresentTrace(Session session, String model, Usage usage, long startMs, boolean replaced) {
-        long prompt = usage == null || usage.getPromptTokens() == null ? 0L : usage.getPromptTokens();
-        long completion = usage == null || usage.getCompletionTokens() == null ? 0L : usage.getCompletionTokens();
-        long total = usage == null || usage.getTotalTokens() == null ? 0L : usage.getTotalTokens();
-        if (total == 0L) {
-            total = prompt + completion;
-        }
-        RunTrace trace = RunTrace.builder()
-                .sessionId(session.getId())
-                .step("P9_PRESENT")
-                .model(StringUtils.hasText(model) ? model : "ollama")
-                .promptTokens(prompt)
-                .completionTokens(completion)
-                .totalTokens(total)
-                .timeCost((int) (System.currentTimeMillis() - startMs))
-                .detail("流式表达, guardReplaced=" + replaced)
-                .build();
-        trace.setNeedTokenRecord(trace.isModelStep() ? 1 : 0);
-        runTraceMapper.insert(trace);
-        sessionService.appendTokens(session.getId(), total);
+    private static boolean positive(Integer tokens) {
+        return tokens != null && tokens > 0;
     }
 
-    /** 取该对话最新一轮会话记录（本轮 execute 刚创建） */
-    private Session latestSession(String chatId, Long userId) {
-        List<Session> list = sessionMapper.selectList(new LambdaQueryWrapper<Session>()
-                .eq(Session::getChatId, chatId)
-                .eq(Session::getUserId, userId)
-                .orderByDesc(Session::getId)
-                .last("LIMIT 1"));
-        return list.isEmpty() ? null : list.get(0);
+    private void savePresentation(Session session, String model, Usage usage, long start,
+                                  String detail, String result) {
+        RunTrace trace = RunTrace.modelTrace("P9_PRESENT", model, usage, start, detail);
+        trace.setSessionId(session.getId());
+        try {
+            sessionFacade.finishPresentation(trace, result);
+        } catch (RuntimeException e) {
+            log.error("流式展示保存失败，保留已提交的判责，sessionId={}", session.getId(), e);
+        }
     }
 
     private static ServerSentEvent<String> sse(String event, String data) {

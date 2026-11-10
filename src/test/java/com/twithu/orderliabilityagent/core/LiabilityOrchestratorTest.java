@@ -3,11 +3,9 @@ package com.twithu.orderliabilityagent.core;
 import cn.hutool.core.util.RandomUtil;
 import com.twithu.orderliabilityagent.MyTest;
 import com.twithu.orderliabilityagent.common.BaseResponse;
+import com.twithu.orderliabilityagent.core.judge.LiabilityOrchestrator;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @MyTest
 class LiabilityOrchestratorTest {

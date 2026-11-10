@@ -1,13 +1,12 @@
 package com.twithu.orderliabilityagent.rag;
 
 import com.twithu.orderliabilityagent.MyTest;
+import com.twithu.orderliabilityagent.core.judge.rag.VectorStoreManager;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.vectorstore.pgvector.PgVectorStore;
 
 import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.*;
 
 @MyTest
 class VectorStoreManagerTest {

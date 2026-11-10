@@ -14,14 +14,10 @@ import reactor.core.publisher.Flux;
 
 import java.util.concurrent.atomic.AtomicReference;
 
-/**
- * Token 消耗计量 Advisor：打印 model / promptTokens / completionTokens / totalTokens / 耗时，
- * 并把累计用量写入 advisor context，供业务层落库。
- */
+/** 记录调用日志和响应上下文。判责用量由 JudgmentRun 逐次统计，流式展示取最后一次有效用量。 */
 @Slf4j
 public class TokenUsageAdvisor implements CallAdvisor, StreamAdvisor {
 
-    /** context 中累计 prompt token 的 key，业务层可从 ChatClientResponse.context() 取 */
     public static final String CTX_PROMPT_TOKENS = "token_usage_prompt";
     public static final String CTX_COMPLETION_TOKENS = "token_usage_completion";
     public static final String CTX_MODEL = "token_usage_model";
@@ -30,7 +26,6 @@ public class TokenUsageAdvisor implements CallAdvisor, StreamAdvisor {
     public String getName() {
         return this.getClass().getSimpleName();
     }
-
     @Override
     public int getOrder() {
         return Integer.MIN_VALUE + 100;
@@ -64,16 +59,14 @@ public class TokenUsageAdvisor implements CallAdvisor, StreamAdvisor {
         Integer completionTokens = usage.getCompletionTokens();
         Integer totalTokens = usage.getTotalTokens();
 
-        // 回填 context，业务层（Orchestrator）可直接读取用于 markCompleted
         if (response.context() != null) {
-            response.context().put(CTX_PROMPT_TOKENS, promptTokens);
-            response.context().put(CTX_COMPLETION_TOKENS, completionTokens);
+            response.context().put(CTX_PROMPT_TOKENS, promptTokens == null ? 0 : promptTokens);
+            response.context().put(CTX_COMPLETION_TOKENS, completionTokens == null ? 0 : completionTokens);
             response.context().put(CTX_MODEL, extractModel(response));
         }
 
         log.info("""
-                
-                
+
                 -------------------- token usage ------------------------------
                 model          : {}
                 promptTokens   : {}
@@ -81,7 +74,7 @@ public class TokenUsageAdvisor implements CallAdvisor, StreamAdvisor {
                 totalTokens    : {}
                 latency        : {} ms
                 ------------------------------------------------------------
-                
+
                 """, extractModel(response), promptTokens, completionTokens, totalTokens, costMs);
     }
 
@@ -99,14 +92,12 @@ public class TokenUsageAdvisor implements CallAdvisor, StreamAdvisor {
         // 流式场景 usage 只在最后一个 chunk 返回，中间 chunk 通常是 0 / null
         AtomicReference<Usage> lastUsage = new AtomicReference<>();
         AtomicReference<String> model = new AtomicReference<>("unknown");
-        AtomicReference<ChatClientResponse> terminal = new AtomicReference<>();
 
         return chain.nextStream(request)
                 .doOnNext(resp -> {
                     Usage u = extractUsage(resp);
                     if (u != null && u.getTotalTokens() != null && u.getTotalTokens() > 0) {
                         lastUsage.set(u);
-                        terminal.set(resp);
                     }
                     if (resp != null && resp.chatResponse() != null
                             && resp.chatResponse().getMetadata().getModel() != null) {

@@ -5,48 +5,46 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import org.springframework.ai.chat.metadata.Usage;
 
 import java.io.Serial;
 import java.io.Serializable;
 import java.time.LocalDateTime;
+import java.util.Objects;
 
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @TableName("t_run_trace")
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class RunTrace implements Serializable {
 
     @Serial
     private static final long serialVersionUID = 1L;
 
-    /** 自增主键 */
     @TableId(type = IdType.AUTO)
     private Long id;
 
     /** 关联 t_session.id（单轮判责记录）。chat_id 是对话级 id，token 汇总须按单轮聚合，故轨迹挂主键 */
     private Long sessionId;
 
-    /** 步骤标识：P2_EXTRACT / P4_EVIDENCE / P5_DIFF / P6_RETRIEVAL / P7_JUDGE / P8_GUARD */
     private String step;
 
-    /** 调用的工具名（P5b 证据采集等），非工具步骤为 null */
     private String tool;
 
-    /** 调用的模型名，非模型步骤为 null */
     private String model;
 
-    /** 输入 token */
     private Long promptTokens;
 
-    /** 输出 token */
     private Long completionTokens;
 
-    /** 合计 token */
     private Long totalTokens;
 
     /** 1: 需要记录 token，0: 不需要记录 token */
@@ -62,8 +60,19 @@ public class RunTrace implements Serializable {
     @TableField(value = "createTime", insertStrategy = FieldStrategy.NEVER, updateStrategy = FieldStrategy.NEVER)
     private LocalDateTime createTime;
 
-    /** 是否为模型调用步骤（决定是否统计 token） */
+    @JsonIgnore
     public boolean isModelStep() {
         return model != null && !model.isBlank();
+    }
+
+    public static RunTrace modelTrace(String step, String model, Usage usage, long start, String detail) {
+        long prompt = usage == null ? 0 : Objects.requireNonNullElse(usage.getPromptTokens(), 0);
+        long completion = usage == null ? 0 : Objects.requireNonNullElse(usage.getCompletionTokens(), 0);
+        long total = usage == null ? 0 : Objects.requireNonNullElse(usage.getTotalTokens(), 0);
+        return RunTrace.builder().step(step).model(model == null || model.isBlank() ? "unknown" : model)
+                .promptTokens(prompt).completionTokens(completion).totalTokens(total > 0 ? total : prompt + completion)
+                .needTokenRecord(1).timeCost((int) (System.currentTimeMillis() - start))
+                .detail(detail == null && total == 0 && prompt + completion == 0 ? "未返回用量" : detail)
+                .build();
     }
 }

@@ -74,7 +74,7 @@ flowchart TD
 |---|---|---|
 | 查询变换 | `QueryTransformer` | 自研 `HistoryCompressionTransformer`（多轮历史压缩，空历史短路不调 LLM）+ `RewriteQueryTransformer` 定制中文改写模板（保留核心事实、去情绪噪声、补规范术语） |
 | 检索 | `DocumentRetriever` | `VectorStoreDocumentRetriever` + 维度 metadata 过滤表达式 |
-| 重排 | `DocumentPostProcessor` | 自研 `PriorityRerankPostProcessor`：综合分 = 0.7 × 相似度 + 0.3 × priority/1000，按 rule_id 去重截断 |
+| 重排 | `DocumentPostProcessor` | 自研 `RerankPostProcessor`：综合分 = 0.7 × 相似度 + 0.3 × priority/1000，按 rule_id 去重截断 |
 | 增强 | `QueryAugmenter` | `ContextualQueryAugmenter` 定制空上下文话术，`allowEmptyContext=false` 禁止无召回时 LLM 自由发挥 |
 
 **检索/判责双表示分离**：向量库只嵌入规则名 + 58 组口语别名（检索表示，弥合投诉口语与规则书面语的词汇鸿沟）；判责时按召回的 rule_id 回查 MySQL 取规则全文与分支裁决（判责表示），单独拼接判责 prompt。收益：规则全文变更不触发重嵌入，检索文本精简稳定，判责拿到完整裁决依据。
@@ -289,7 +289,7 @@ src/main/resources/
 | `EvidenceComparatorTest` | 9 | 逐跳比对与 hop 聚合 |
 | `UserPromptPreprocessTest` | 4 | 订单号闸门 |
 | `RuleMetadataEnricherTest` | 4 | 口语别名富化 |
-| `PriorityRerankPostProcessorTest` | 5 | 加权重排与去重截断 |
+| `RerankPostProcessorTest` | 5 | 加权重排与去重截断 |
 | `LiabilityOrchestratorAlignTest` | 3 | 争议字段对齐防越界 |
 | `LiabilityOrchestratorResultTest` | 3 | 用户结论兜底 |
 | `ChatServiceImplTest` | 7 | 标题截取 / 流式切片 / 表达守卫 |

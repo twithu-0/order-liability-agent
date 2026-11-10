@@ -2,8 +2,8 @@ package com.twithu.orderliabilityagent.core;
 
 import cn.hutool.core.util.RandomUtil;
 import com.twithu.orderliabilityagent.MyTest;
-import com.twithu.orderliabilityagent.rag.AdvisorFactory;
-import com.twithu.orderliabilityagent.rag.preretrieval.HistoryCompressionTransformer;
+import com.twithu.orderliabilityagent.core.judge.LiabilityAgent;
+import com.twithu.orderliabilityagent.core.judge.rag.AdvisorFactory;
 import jakarta.annotation.Resource;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.chat.messages.AssistantMessage;

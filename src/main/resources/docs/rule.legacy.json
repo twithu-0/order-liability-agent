@@ -1,0 +1,554 @@
+[
+  {
+    "id": "H-01",
+    "dimension": "hotel",
+    "scenario": "酒店名称不一致（别名、错字、翻译错误），客户找不到或走错店",
+    "default_liability": "供应商",
+    "evidence": "酒店确认单、渠道页面、名称映射表",
+    "priority": 100
+  },
+  {
+    "id": "H-02",
+    "dimension": "hotel",
+    "scenario": "酒店地址文本错误或不完整（缺路名/门牌/楼层）",
+    "default_liability": "供应商",
+    "evidence": "地址截图、酒店官网/确认单",
+    "priority": 100
+  },
+  {
+    "id": "H-03",
+    "dimension": "hotel",
+    "scenario": "地址文本正确，但地图定位/坐标错误",
+    "default_liability": "渠道（渠道生成 pin）；我司（我司提供坐标）",
+    "evidence": "地图截图、坐标、酒店地址",
+    "priority": 100
+  },
+  {
+    "id": "H-04",
+    "dimension": "hotel",
+    "scenario": "酒店电话错误、空号、非前台电话",
+    "default_liability": "供应商",
+    "evidence": "通话记录、酒店前台电话、页面截图",
+    "priority": 100
+  },
+  {
+    "id": "H-05",
+    "dimension": "hotel",
+    "scenario": "酒店城市/商圈/行政区错误",
+    "default_liability": "供应商",
+    "evidence": "城市/商圈字段、地图、确认单",
+    "priority": 100
+  },
+  {
+    "id": "H-06",
+    "dimension": "hotel",
+    "scenario": "酒店星级、品牌、连锁归属错误",
+    "default_liability": "供应商",
+    "evidence": "星级/品牌证明、页面",
+    "priority": 100
+  },
+  {
+    "id": "H-07",
+    "dimension": "hotel",
+    "scenario": "酒店停业、装修、临时关闭但未下架",
+    "default_liability": "供应商",
+    "evidence": "停业通知、邮件/API 日志、页面",
+    "priority": 100
+  },
+  {
+    "id": "H-08",
+    "dimension": "hotel",
+    "scenario": "酒店更名/换牌未同步",
+    "default_liability": "供应商",
+    "evidence": "更名通知、新旧名称、页面",
+    "priority": 100
+  },
+  {
+    "id": "H-09",
+    "dimension": "hotel",
+    "scenario": "酒店图片与实际酒店不符（错店、效果图、旧图）",
+    "default_liability": "供应商（源图错）；渠道（渠道配图错）",
+    "evidence": "图片、酒店确认、素材日志",
+    "priority": 100
+  },
+  {
+    "id": "H-10",
+    "dimension": "hotel",
+    "scenario": "入住指引、前台位置、入口错误",
+    "default_liability": "供应商",
+    "evidence": "指引文本、酒店确认、客户聊天",
+    "priority": 100
+  },
+  {
+    "id": "H-11",
+    "dimension": "hotel",
+    "scenario": "酒店 ID/重复 listing 映射错误",
+    "default_liability": "我司（映射错）；供应商（重复 ID）",
+    "evidence": "酒店 ID、映射表、两张页面",
+    "priority": 100
+  },
+  {
+    "id": "R-01",
+    "dimension": "room_type",
+    "scenario": "房型名称/等级不一致（Deluxe vs Superior）",
+    "default_liability": "供应商",
+    "evidence": "房型映射表、确认单、页面",
+    "priority": 100
+  },
+  {
+    "id": "R-02",
+    "dimension": "room_type",
+    "scenario": "床型不一致（大床/双床）",
+    "default_liability": "供应商",
+    "evidence": "确认单、订单、页面",
+    "priority": 100
+  },
+  {
+    "id": "R-03",
+    "dimension": "room_type",
+    "scenario": "床数量不一致（1 张 vs 2 张）",
+    "default_liability": "供应商",
+    "evidence": "确认单、订单、入住照片",
+    "priority": 100
+  },
+  {
+    "id": "R-04",
+    "dimension": "room_type",
+    "scenario": "房间面积不符（超出合理误差，如 25㎡ 写成 15㎡）",
+    "default_liability": "供应商",
+    "evidence": "房型信息、页面、酒店证明",
+    "priority": 100
+  },
+  {
+    "id": "R-05",
+    "dimension": "room_type",
+    "scenario": "楼层/高楼层承诺未兑现",
+    "default_liability": "供应商（房态分配）；渠道（承诺 guaranteed）",
+    "evidence": "订单备注、确认单、房卡",
+    "priority": 100
+  },
+  {
+    "id": "R-06",
+    "dimension": "room_type",
+    "scenario": "有窗/无窗不一致",
+    "default_liability": "供应商",
+    "evidence": "房型设施、照片、确认单",
+    "priority": 100
+  },
+  {
+    "id": "R-07",
+    "dimension": "room_type",
+    "scenario": "景观/朝向不一致（海景/城景/园景）",
+    "default_liability": "供应商",
+    "evidence": "房型描述、照片、确认单",
+    "priority": 100
+  },
+  {
+    "id": "R-08",
+    "dimension": "room_type",
+    "scenario": "入住人数/加床能力不一致",
+    "default_liability": "供应商",
+    "evidence": "房型容量、订单人数、加床记录",
+    "priority": 100
+  },
+  {
+    "id": "R-09",
+    "dimension": "room_type",
+    "scenario": "吸烟/无烟房不一致",
+    "default_liability": "供应商",
+    "evidence": "订单偏好、房型、入住记录",
+    "priority": 100
+  },
+  {
+    "id": "R-10",
+    "dimension": "room_type",
+    "scenario": "房型升级/降级不一致",
+    "default_liability": "供应商（房态分配）；我司（超售/映射）",
+    "evidence": "订单、确认单、房卡",
+    "priority": 100
+  },
+  {
+    "id": "R-11",
+    "dimension": "room_type",
+    "scenario": "到店无房/超售",
+    "default_liability": "供应商（酒店超售）；我司（库存同步）",
+    "evidence": "确认单、酒店拒单记录、库存日志",
+    "priority": 100
+  },
+  {
+    "id": "R-12",
+    "dimension": "room_type",
+    "scenario": "房型图片与实物不符",
+    "default_liability": "供应商（源图）；渠道（渠道配图）",
+    "evidence": "图片、入住照片、素材日志",
+    "priority": 100
+  },
+  {
+    "id": "F-01",
+    "dimension": "facilities",
+    "scenario": "窗户类型不一致（内窗/外窗/假窗）",
+    "default_liability": "供应商",
+    "evidence": "房型设施、照片、确认单",
+    "priority": 100
+  },
+  {
+    "id": "F-02",
+    "dimension": "facilities",
+    "scenario": "窗户不可开/可开不一致",
+    "default_liability": "供应商",
+    "evidence": "设施描述、照片、酒店确认",
+    "priority": 100
+  },
+  {
+    "id": "F-03",
+    "dimension": "facilities",
+    "scenario": "床尺寸不一致（1.5m vs 1.8m）",
+    "default_liability": "供应商",
+    "evidence": "房型信息、订单、照片",
+    "priority": 100
+  },
+  {
+    "id": "F-04",
+    "dimension": "facilities",
+    "scenario": "空调缺失、故障或不制冷",
+    "default_liability": "供应商",
+    "evidence": "报修记录、照片、聊天",
+    "priority": 100
+  },
+  {
+    "id": "F-05",
+    "dimension": "facilities",
+    "scenario": "独立卫浴/共享卫浴不一致",
+    "default_liability": "供应商",
+    "evidence": "房型设施、照片、确认单",
+    "priority": 100
+  },
+  {
+    "id": "F-06",
+    "dimension": "facilities",
+    "scenario": "热水供应不足或无热水",
+    "default_liability": "供应商",
+    "evidence": "报修记录、聊天、照片",
+    "priority": 100
+  },
+  {
+    "id": "F-07",
+    "dimension": "facilities",
+    "scenario": "WiFi 缺失、收费或无法连接",
+    "default_liability": "供应商",
+    "evidence": "设施描述、收费凭证、聊天",
+    "priority": 100
+  },
+  {
+    "id": "F-08",
+    "dimension": "facilities",
+    "scenario": "停车位/停车收费不一致",
+    "default_liability": "供应商",
+    "evidence": "设施描述、停车凭证、页面",
+    "priority": 100
+  },
+  {
+    "id": "F-09",
+    "dimension": "facilities",
+    "scenario": "泳池/健身房关闭或不存在",
+    "default_liability": "供应商",
+    "evidence": "设施状态、公告、页面",
+    "priority": 100
+  },
+  {
+    "id": "F-10",
+    "dimension": "facilities",
+    "scenario": "隔音/噪音问题（临街、施工）",
+    "default_liability": "供应商（未披露）；渠道（承诺安静）",
+    "evidence": "录音/聊天、施工公告、房型描述",
+    "priority": 100
+  },
+  {
+    "id": "F-11",
+    "dimension": "facilities",
+    "scenario": "暖气/供暖不足或无暖气",
+    "default_liability": "供应商",
+    "evidence": "报修记录、温度记录、聊天",
+    "priority": 100
+  },
+  {
+    "id": "F-12",
+    "dimension": "facilities",
+    "scenario": "无障碍设施/婴儿床缺失",
+    "default_liability": "供应商",
+    "evidence": "订单需求、设施描述、确认单",
+    "priority": 100
+  },
+  {
+    "id": "F-13",
+    "dimension": "facilities",
+    "scenario": "其他设施与页面描述不符（保险箱、冰箱、浴缸等）",
+    "default_liability": "供应商",
+    "evidence": "页面、照片、确认单",
+    "priority": 100
+  },
+  {
+    "id": "T-01",
+    "dimension": "terms",
+    "scenario": "免费早餐包含与否不一致",
+    "default_liability": "供应商（价格计划错）；渠道（渠道加早餐）",
+    "evidence": "价格计划、确认单、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-02",
+    "dimension": "terms",
+    "scenario": "早餐类型/份数不一致（双早 vs 单早、自助 vs 套餐）",
+    "default_liability": "供应商",
+    "evidence": "价格计划、确认单、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-03",
+    "dimension": "terms",
+    "scenario": "退款规则不一致（可退 vs 不可退）",
+    "default_liability": "供应商（价格计划）；渠道（展示错）",
+    "evidence": "价格计划、取消政策、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-04",
+    "dimension": "terms",
+    "scenario": "取消截止时间/时区错误",
+    "default_liability": "供应商",
+    "evidence": "政策原文、时区、订单时间",
+    "priority": 100
+  },
+  {
+    "id": "T-05",
+    "dimension": "terms",
+    "scenario": "担保/预付规则不一致",
+    "default_liability": "供应商",
+    "evidence": "支付记录、价格计划、确认单",
+    "priority": 100
+  },
+  {
+    "id": "T-06",
+    "dimension": "terms",
+    "scenario": "押金/杂费未披露",
+    "default_liability": "供应商（酒店收取）；渠道（未展示）",
+    "evidence": "酒店政策、页面、付款凭证",
+    "priority": 100
+  },
+  {
+    "id": "T-07",
+    "dimension": "terms",
+    "scenario": "城市税/度假村费未披露",
+    "default_liability": "供应商",
+    "evidence": "政策、页面、账单",
+    "priority": 100
+  },
+  {
+    "id": "T-08",
+    "dimension": "terms",
+    "scenario": "发票能力不一致（可开/不可开/税率）",
+    "default_liability": "供应商",
+    "evidence": "酒店政策、发票、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-09",
+    "dimension": "terms",
+    "scenario": "入住/退房时间不一致",
+    "default_liability": "供应商",
+    "evidence": "酒店政策、确认单、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-10",
+    "dimension": "terms",
+    "scenario": "儿童政策不一致（免费年龄、加床）",
+    "default_liability": "供应商",
+    "evidence": "政策、订单、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-11",
+    "dimension": "terms",
+    "scenario": "宠物政策不一致",
+    "default_liability": "供应商",
+    "evidence": "政策、订单、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-12",
+    "dimension": "terms",
+    "scenario": "加床/早餐附加费未披露",
+    "default_liability": "供应商",
+    "evidence": "价格计划、账单、页面",
+    "priority": 100
+  },
+  {
+    "id": "T-13",
+    "dimension": "terms",
+    "scenario": "“到店付款”与预付规则不一致",
+    "default_liability": "供应商（价格计划）；渠道（展示）",
+    "evidence": "支付记录、确认单、页面",
+    "priority": 100
+  },
+  {
+    "id": "C-01",
+    "dimension": "confirmation",
+    "scenario": "供应商确认后拒绝/超售",
+    "default_liability": "供应商",
+    "evidence": "确认单、拒单记录、库存日志",
+    "priority": 100
+  },
+  {
+    "id": "C-02",
+    "dimension": "confirmation",
+    "scenario": "供应商超时未确认，导致订单取消",
+    "default_liability": "供应商",
+    "evidence": "订单时间、SLA、催单记录",
+    "priority": 100
+  },
+  {
+    "id": "C-03",
+    "dimension": "confirmation",
+    "scenario": "供应商确认错日期/房型/人数",
+    "default_liability": "供应商（我司传输正确时）",
+    "evidence": "订单、确认单、传输日志",
+    "priority": 100
+  },
+  {
+    "id": "C-04",
+    "dimension": "confirmation",
+    "scenario": "我司传输错误（编码、映射、日期、人数）",
+    "default_liability": "我司",
+    "evidence": "请求/响应日志、订单",
+    "priority": 100
+  },
+  {
+    "id": "C-05",
+    "dimension": "confirmation",
+    "scenario": "渠道传输错误（日期、房型、姓名）",
+    "default_liability": "渠道",
+    "evidence": "渠道订单、我司接收日志",
+    "priority": 100
+  },
+  {
+    "id": "C-06",
+    "dimension": "confirmation",
+    "scenario": "重复订单/幂等失效",
+    "default_liability": "我司（接口重试）；渠道（重复提交）",
+    "evidence": "请求 ID、日志、订单",
+    "priority": 100
+  },
+  {
+    "id": "C-07",
+    "dimension": "confirmation",
+    "scenario": "客人姓名/证件错误",
+    "default_liability": "渠道（录入错）；我司（传输错）",
+    "evidence": "订单、证件、确认单",
+    "priority": 100
+  },
+  {
+    "id": "C-08",
+    "dimension": "confirmation",
+    "scenario": "到店被“走客”/安置他店",
+    "default_liability": "供应商",
+    "evidence": "酒店通知、安置记录、确认单",
+    "priority": 100
+  },
+  {
+    "id": "C-09",
+    "dimension": "confirmation",
+    "scenario": "不可抗力（天气、政府、疫情）",
+    "default_liability": "共责/无责",
+    "evidence": "官方通知、合同条款、沟通记录",
+    "priority": 100
+  },
+  {
+    "id": "D-01",
+    "dimension": "data_flow",
+    "scenario": "供应商推送错误，我司未校验直接下发",
+    "default_liability": "供应商主责，我司次责",
+    "evidence": "推送日志、校验记录",
+    "priority": 100
+  },
+  {
+    "id": "D-02",
+    "dimension": "data_flow",
+    "scenario": "我司拉取供应商 API 后映射/字段错误",
+    "default_liability": "我司",
+    "evidence": "API 响应、映射配置",
+    "priority": 100
+  },
+  {
+    "id": "D-03",
+    "dimension": "data_flow",
+    "scenario": "我司缓存过期/未刷新，继续下发旧数据",
+    "default_liability": "我司",
+    "evidence": "缓存时间、源数据时间",
+    "priority": 100
+  },
+  {
+    "id": "D-04",
+    "dimension": "data_flow",
+    "scenario": "我司推送渠道延迟/漏推",
+    "default_liability": "我司",
+    "evidence": "推送日志、SLA",
+    "priority": 100
+  },
+  {
+    "id": "D-05",
+    "dimension": "data_flow",
+    "scenario": "渠道拉取后缓存过期/未刷新",
+    "default_liability": "渠道",
+    "evidence": "拉取时间、渠道页面",
+    "priority": 100
+  },
+  {
+    "id": "D-06",
+    "dimension": "data_flow",
+    "scenario": "渠道自行修改/美化/遗漏内容",
+    "default_liability": "渠道",
+    "evidence": "渠道页面、API 返回、素材日志",
+    "priority": 100
+  },
+  {
+    "id": "D-07",
+    "dimension": "data_flow",
+    "scenario": "渠道展示与 API 返回不一致",
+    "default_liability": "渠道",
+    "evidence": "页面截图、API 响应",
+    "priority": 100
+  },
+  {
+    "id": "D-08",
+    "dimension": "data_flow",
+    "scenario": "日志缺失/时间戳矛盾，无法定责",
+    "default_liability": "无法判定/人工",
+    "evidence": "日志、截图、沟通记录",
+    "priority": 100
+  },
+  {
+    "id": "D-09",
+    "dimension": "data_flow",
+    "scenario": "合同/SLA 对责任有明确约定",
+    "default_liability": "按合同",
+    "evidence": "合同条款、SLA",
+    "priority": 100
+  },
+  {
+    "id": "D-10",
+    "dimension": "data_flow",
+    "scenario": "无特殊约定时，按“源数据—分发—展示”边界定责",
+    "default_liability": "默认",
+    "evidence": "规则库",
+    "priority": 100
+  },
+  {
+    "id": "D-11",
+    "dimension": "data_flow",
+    "scenario": "双方都有过错",
+    "default_liability": "共责",
+    "evidence": "证据链、时间线",
+    "priority": 100
+  }
+]

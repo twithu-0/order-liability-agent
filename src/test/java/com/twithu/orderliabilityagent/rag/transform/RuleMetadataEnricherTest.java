@@ -1,5 +1,6 @@
 package com.twithu.orderliabilityagent.rag.transform;
 
+import com.twithu.orderliabilityagent.core.judge.rag.transform.RuleMetadataEnricher;
 import org.junit.jupiter.api.Test;
 import org.springframework.ai.document.Document;
 import tools.jackson.databind.json.JsonMapper;

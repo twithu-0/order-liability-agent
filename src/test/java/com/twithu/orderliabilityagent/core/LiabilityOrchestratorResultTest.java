@@ -1,5 +1,6 @@
 package com.twithu.orderliabilityagent.core;
 
+import com.twithu.orderliabilityagent.core.judge.JudgmentWorkflow;
 import com.twithu.orderliabilityagent.entity.Rule;
 import com.twithu.orderliabilityagent.model.dto.JudgmentResult;
 import com.twithu.orderliabilityagent.model.enums.Liability;
@@ -31,12 +32,12 @@ class LiabilityOrchestratorResultTest {
     @Test
     void llmResultPreferred() {
         String text = "我认为是渠道责任。引用规则 R-02 床型不一致。结论仅供参考，如有异议请人工复核。";
-        assertEquals(text, LiabilityOrchestrator.userFacingResult(judgment(text), rules()));
+        assertEquals(text, JudgmentWorkflow.userFacingResult(judgment(text), rules()));
     }
 
     @Test
     void fallbackAssembledWhenMissing() {
-        String fallback = LiabilityOrchestrator.userFacingResult(judgment(null), rules());
+        String fallback = JudgmentWorkflow.userFacingResult(judgment(null), rules());
         assertTrue(fallback.contains("渠道主责"));
         assertTrue(fallback.contains("R-02 床型不一致（大床/双床）"));
         assertTrue(fallback.contains("结论仅供参考，如有异议请人工复核。"));
@@ -44,7 +45,7 @@ class LiabilityOrchestratorResultTest {
 
     @Test
     void blankResultAlsoFallsBack() {
-        String fallback = LiabilityOrchestrator.userFacingResult(judgment("  "), rules());
+        String fallback = JudgmentWorkflow.userFacingResult(judgment("  "), rules());
         assertTrue(fallback.contains("引用规则 R-02"));
     }
 }
